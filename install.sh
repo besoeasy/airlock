@@ -6,6 +6,17 @@ RELEASE_WEB_URL="https://github.com/${REPO}/releases/latest"
 
 echo "==> Airlock Installer"
 
+# Install per-user only: never run this installer as root/sudo.
+if [ "$(id -u)" -eq 0 ]; then
+    echo "Error: run this installer as your normal user, not as root or with sudo." >&2
+    echo "Airlock is installed per-user to ~/.local/bin." >&2
+    exit 1
+fi
+if [ -z "${HOME:-}" ]; then
+    echo "Error: HOME is not set; cannot determine install directory." >&2
+    exit 1
+fi
+
 # Resolve latest release tag (e.g. 2026.09.16) via GitHub releases web redirect.
 # Falls back to 'main' when offline or no releases exist yet.
 # NOTE: only called in the download branch below — local installs skip this.
@@ -25,21 +36,8 @@ resolve_source_ref() {
     fi
 }
 
-# 1. Determine target directory
-if [ "$(id -u)" -eq 0 ] || [ -w "/usr/local/bin" ]; then
-    TARGET_DIR="/usr/local/bin"
-    USE_SUDO=false
-elif [ -f "$HOME/.local/bin/airlock" ]; then
-    TARGET_DIR="$HOME/.local/bin"
-    USE_SUDO=false
-elif [ -f "/usr/local/bin/airlock" ] && sudo -n true 2>/dev/null; then
-    TARGET_DIR="/usr/local/bin"
-    USE_SUDO=true
-else
-    TARGET_DIR="$HOME/.local/bin"
-    USE_SUDO=false
-fi
-
+# 1. Target directory is always user-local; no sudo for Airlock itself.
+TARGET_DIR="$HOME/.local/bin"
 TARGET_BIN="${TARGET_DIR}/airlock"
 IS_UPDATE=false
 if [ -f "$TARGET_BIN" ]; then
@@ -53,14 +51,12 @@ else
 fi
 
 # 2. Ensure target directory exists
-if [ "$USE_SUDO" = true ]; then
-    sudo mkdir -p "$TARGET_DIR"
-else
-    mkdir -p "$TARGET_DIR"
-fi
+mkdir -p "$TARGET_DIR"
 
 # 3. Obtain airlock binary
-TMP_FILE="$(mktemp)"
+# Use a temp file in the target directory so the final mv is atomic and
+# stays on the same filesystem.
+TMP_FILE="$(mktemp "${TARGET_DIR}/.airlock.XXXXXX")"
 trap 'rm -f "$TMP_FILE" "${TMP_FILE}.stamped"' EXIT
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" 2>/dev/null && pwd)"
@@ -108,23 +104,17 @@ if [ -n "${SOURCE_REF:-}" ]; then
 fi
 
 # chmod AFTER stamping: the stamp step rewrites the file via redirect,
-# which would clobber an earlier +x.
-chmod +x "$TMP_FILE"
+# which would clobber an earlier mode. 0755 so other users can execute it
+# if ~/.local/bin is shared; the file stays owned by the installing user.
+chmod 0755 "$TMP_FILE"
 
-# 4. Install binary
-if [ "$USE_SUDO" = true ]; then
-    sudo mv "$TMP_FILE" "$TARGET_BIN"
-    if command -v restorecon >/dev/null 2>&1; then
-        sudo restorecon "$TARGET_BIN" 2>/dev/null || true
-    fi
-else
-    mv "$TMP_FILE" "$TARGET_BIN"
-    if command -v restorecon >/dev/null 2>&1; then
-        restorecon "$TARGET_BIN" 2>/dev/null || true
-    fi
+# 4. Install binary atomically
+mv -f "$TMP_FILE" "$TARGET_BIN"
+if command -v restorecon >/dev/null 2>&1; then
+    restorecon "$TARGET_BIN" 2>/dev/null || true
 fi
 
-# 5. Check PATH if installed to ~/.local/bin
+# 5. Check PATH for ~/.local/bin
 # Airlock is already installed at this point, so the rc edit is strictly
 # best-effort: a missing, read-only, or otherwise unwritable rc file must not
 # abort the installer and must not skip the Podman step below. Failures are
@@ -133,7 +123,7 @@ PATH_UPDATED=false
 PATH_RC_FAILED=false
 SHELL_RC=""
 RC_LINE=""
-if [ "$TARGET_DIR" = "$HOME/.local/bin" ] && [[ ":$PATH:" != *":$HOME/.local/bin:"* ]]; then
+if [[ ":$PATH:" != *":$HOME/.local/bin:"* ]]; then
     SHELL_NAME="$(basename "${SHELL:-bash}")"
     case "$SHELL_NAME" in
         zsh)
@@ -271,6 +261,12 @@ if [ "$IS_UPDATE" = true ]; then
     echo "Airlock successfully updated at ${TARGET_BIN}"
 else
     echo "Airlock successfully installed at ${TARGET_BIN}"
+fi
+
+if [ -f "/usr/local/bin/airlock" ]; then
+    echo
+    echo "Notice: A system-wide /usr/local/bin/airlock exists and may shadow this install."
+    echo "Remove it with: sudo rm -f /usr/local/bin/airlock"
 fi
 
 if [ -n "$CONTAINER_MSG" ]; then

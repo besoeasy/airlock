@@ -30,7 +30,7 @@ Install Airlock and its container engine with one command:
 curl -fsSL https://cdn.jsdelivr.net/gh/besoeasy/airlock@main/install.sh | bash
 ```
 
-The installer adds `airlock` to your `PATH` and installs Podman when needed. Re-run the same command whenever you want to update Airlock.
+The installer runs as your normal user, installs `airlock` to `~/.local/bin` (no sudo for Airlock itself), adds it to your `PATH`, and installs Podman when needed. Re-run the same command whenever you want to update Airlock.
 
 ## Usage
 
