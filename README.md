@@ -54,7 +54,7 @@ Airlock gives you a clean environment on demand: launch the tools you need, keep
 - **26 preconfigured runtimes** across programming languages, Linux distributions, security tools, and AI coding agents.
 - **Disposable by default** — containers are removed automatically when you exit.
 - **Live workspace mounting** — edit the same files from the host and container in real time.
-- **Project configuration** — define runtimes, ports, environment variables, and setup commands in `.airlock`.
+- **Project configuration** — define runtimes, ports, environment variables, and shell/network options in `.airlock`.
 - **Persistent devboxes** — keep packages and configuration across multiple sessions.
 - **Rootless and security-conscious** — uses rootless Podman, automatic SELinux relabeling, and process limits.
 - **Dependency-free CLI** — one Bash script with no framework or third-party runtime required.
@@ -104,7 +104,7 @@ airlock
 ```
 
 - **If `.airlock` is present in the current directory**:
-  Airlock automatically loads the configuration, binds configured ports, sets environment variables, applies user/SELinux overrides, executes the `setup=` lifecycle hook, and drops into the container shell. Bypasses all menus and prompts.
+  Airlock automatically loads the configuration, binds configured ports, sets environment variables, applies user/SELinux overrides, and drops into the container shell. Bypasses all menus and prompts.
 - **If no `.airlock` exists**:
   Opens an interactive terminal menu allowing you to browse categories:
   1. Programming Languages
@@ -240,7 +240,7 @@ Displays comprehensive runtime and environment diagnostic information:
 - Container engine detection (`podman`)
 - SELinux status and `:z` volume relabeling state
 - Active container user override (if set via `AIRLOCK_USER` or `.airlock`)
-- Detected `.airlock` configuration and startup setup hook (if present in the current directory)
+- Detected `.airlock` configuration (if present in the current directory)
 - Upstream release check with update notification if a newer version is available on GitHub
 
 ---
@@ -342,7 +342,6 @@ runtime=node
 # ports=3000 8080
 # network=host
 # env=NODE_ENV=development
-# setup=npm install
 # shell=bash
 ```
 
@@ -360,36 +359,7 @@ A `.airlock` file uses key-value syntax (`key=value`). Blank lines and comments 
 | `user` | Container user & group override (`UID:GID` or `username`) | `user=1000:1000` | Container default |
 | `env` | Environment variable (*repeatable*) | `env=NODE_ENV=development` | None |
 | `selinux` | SELinux `:z` volume relabeling flag override (`1` or `0`) | `selinux=1` | Auto-detected |
-| `setup` | Lifecycle command to execute on start before shell | `setup=npm install` | None |
 | `shell` | Shell override (`bash`, `sh`; auto-detected by default) | `shell=bash` | Auto-detected |
-
-### Project Lifecycle Hooks (`setup=`)
-
-The `setup=` key allows you to define a command or script that automatically executes inside the container whenever you launch the environment, right before dropping into the interactive shell.
-
-```ini
-runtime=node
-setup=npm install
-```
-
-#### How Shell Compatibility Works
-
-Containers differ in the shells they provide (e.g. Alpine, Zig, and Nix only have `/bin/sh`, whereas Ubuntu, Debian, Python, and Node have `/bin/bash`).
-
-1. **Universal POSIX Bootstrap**:
-   By default, Airlock executes your setup command with `/bin/sh` (guaranteed across 100% of POSIX container images) and then promotes to `/bin/bash` if available:
-   ```bash
-   sh -c "$CFG_SETUP && { command -v bash >/dev/null 2>&1 && exec bash || exec sh; }"
-   ```
-2. **Error Guard**:
-   If the setup command fails (returns a non-zero exit code), Airlock halts immediately with an error instead of dropping into a broken session.
-3. **Explicit Shell Override (`shell=`)**:
-   If your setup script relies on specific shell features, specify the shell explicitly:
-   ```ini
-   runtime=alpine
-   setup=apk add --no-cache bash curl && echo "Ready!"
-   shell=bash
-   ```
 
 ### Single-Token `.airlock` Files
 
@@ -410,7 +380,6 @@ runtime=node
 ports=3000 9229
 env=PORT=3000
 env=NODE_ENV=development
-setup=npm install
 ```
 
 #### Python FastAPI Application
@@ -419,7 +388,6 @@ setup=npm install
 runtime=python
 ports=8000
 env=PYTHONUNBUFFERED=1
-setup=pip install -r requirements.txt
 ```
 
 #### Rust Development
@@ -428,14 +396,12 @@ setup=pip install -r requirements.txt
 runtime=rust
 ports=8080
 env=RUST_BACKTRACE=1
-setup=cargo build
 ```
 
-#### Alpine Linux with Custom Packages
+#### Alpine Linux with Shell Override
 ```ini
 # .airlock
 runtime=alpine
-setup=apk add --no-cache bash git curl jq
 shell=bash
 ```
 

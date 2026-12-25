@@ -245,9 +245,6 @@ show_version() {
         else
             printf "%sConfig:%s .airlock\n" "$C_DIM" "$C_RESET"
         fi
-        if [ -n "$CFG_SETUP" ]; then
-            printf "%sSetup:%s  %s\n" "$C_DIM" "$C_RESET" "$CFG_SETUP"
-        fi
     fi
 }
 
@@ -293,7 +290,6 @@ CFG_PORTS=""
 CFG_NETWORK=""
 CFG_USER=""
 CFG_SELINUX=""
-CFG_SETUP=""
 CFG_SHELL=""
 declare -a CFG_ENVS=()
 
@@ -340,9 +336,6 @@ load_airlock_config() {
                     ;;
                 selinux)
                     CFG_SELINUX="$val"
-                    ;;
-                setup|init)
-                    CFG_SETUP="$val"
                     ;;
                 shell)
                     CFG_SHELL="$val"
@@ -532,41 +525,21 @@ launch() {
             ;;
     esac
 
-    # Handle entrypoints, shells, and optional lifecycle setup command
+    # Handle entrypoints and shells
     case "$name" in
         gitleaks|grype|semgrep|trivy|opencode)
             # Standalone tools/scanners run their default image command
             ;;
         *)
             local shell_to_use="${CFG_SHELL:-$default_shell}"
-            if [ -n "$CFG_SETUP" ]; then
-                local setup_script
-                if [ -n "$CFG_SHELL" ]; then
-                    setup_script="$CFG_SETUP && exec $CFG_SHELL"
-                else
-                    setup_script="$CFG_SETUP && { command -v bash >/dev/null 2>&1 && exec bash || exec sh; }"
-                fi
-
-                case "$name" in
-                    deno|zig|nmap)
-                        local entry_bin="/bin/sh"
-                        if [ -n "$CFG_SHELL" ]; then entry_bin="/bin/$CFG_SHELL"; fi
-                        image_args=(--entrypoint "$entry_bin" "${image_args[@]}" -c "$setup_script")
-                        ;;
-                    *)
-                        image_args+=("sh" -c "$setup_script")
-                        ;;
-                esac
-            else
-                case "$name" in
-                    deno|zig|nmap)
-                        image_args=(--entrypoint "/bin/$shell_to_use" "${image_args[@]}")
-                        ;;
-                    *)
-                        image_args+=("$shell_to_use")
-                        ;;
-                esac
-            fi
+            case "$name" in
+                deno|zig|nmap)
+                    image_args=(--entrypoint "/bin/$shell_to_use" "${image_args[@]}")
+                    ;;
+                *)
+                    image_args+=("$shell_to_use")
+                    ;;
+            esac
             ;;
     esac
 
@@ -783,9 +756,6 @@ show_header() {
             printf "  %sConfig:%s  .airlock (runtime: %s%s%s)\n" "$C_DIM" "$C_RESET" "$C_GREEN$C_BOLD" "$CFG_RUNTIME" "$C_RESET"
         else
             printf "  %sConfig:%s  .airlock\n" "$C_DIM" "$C_RESET"
-        fi
-        if [ -n "$CFG_SETUP" ]; then
-            printf "  %sSetup:%s   %s\n" "$C_DIM" "$C_RESET" "$CFG_SETUP"
         fi
     fi
     printf "  %sProject:%s %s\n" "$C_DIM" "$C_RESET" "$PROJECT_URL"
@@ -1115,7 +1085,6 @@ show_help() {
     echo "    user=<uid:gid>       Override container user"
     echo "    env=<KEY=VALUE>      Environment variable (repeatable)"
     echo "    selinux=1|0          Enable or disable SELinux :z volume relabeling"
-    echo "    setup=<command>      Command to run on container startup before opening shell"
     echo "    shell=<name>         Shell override (e.g. bash, sh; auto-detected if omitted)"
     echo
     printf "%sEnvironment variables:%s\n" "$C_BOLD$C_CYAN" "$C_RESET"
