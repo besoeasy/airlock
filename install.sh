@@ -87,8 +87,8 @@ fi
 
 # 3b. Stamp the installed copy with the resolved ref so 'airlock --version'
 # knows what it was installed from (the repo itself keeps VERSION="dev").
-# Local-copy installs skip this and stay "dev". No sed -i (not portable to
-# macOS/BSD), and never fatal: a stamp failure must not break an install.
+# Local-copy installs skip this and stay "dev". No sed -i, and never fatal:
+# a stamp failure must not break an install.
 if [ -n "${SOURCE_REF:-}" ]; then
     STAMP_VER="${SOURCE_REF#v}"
     case "$STAMP_VER" in
@@ -189,6 +189,11 @@ fi
 # Never fatal: exotic systems fall through with manual instructions
 # and the Airlock install still completes.
 ensure_podman() {
+    if [ "$(uname -s)" != "Linux" ]; then
+        echo "Unsupported host OS ($(uname -s)). Airlock supports Linux and Windows (WSL2) only; macOS is not supported." >&2
+        return 1
+    fi
+
     command -v podman >/dev/null 2>&1 && return 0
 
     echo
@@ -210,56 +215,42 @@ ensure_podman() {
         sudo_cmd=(sudo)
     fi
 
-    if [ "$(uname -s)" = "Darwin" ]; then
-        if ! command -v brew >/dev/null 2>&1; then
-            echo "macOS needs Homebrew first: https://brew.sh — then: brew install podman" >&2
-            return 1
-        fi
-        if [ "$(id -u)" -eq 0 ]; then
-            echo "Homebrew refuses to run as root; install Podman manually: brew install podman" >&2
-            return 1
-        fi
-        echo "+ brew install podman"
-        brew install podman || return 1
-        echo "Next: podman machine init && podman machine start"
-    else
-        local os_id="" os_like=""
-        if [ -f /etc/os-release ]; then
-            os_id="$(grep -E '^ID=' /etc/os-release 2>/dev/null | cut -d= -f2 | tr -d '"' | tr '[:upper:]' '[:lower:]')"
-            os_like="$(grep -E '^ID_LIKE=' /etc/os-release 2>/dev/null | cut -d= -f2 | tr -d '"' | tr '[:upper:]' '[:lower:]')"
-        fi
-        case " $os_id $os_like " in
-            *" debian "*|*" ubuntu "*|*" raspbian "*|*" linuxmint "*|*" pop "*)
-                echo "+ ${sudo_cmd[*]} apt-get update && ${sudo_cmd[*]} apt-get install -y podman"
-                "${sudo_cmd[@]}" apt-get update && "${sudo_cmd[@]}" apt-get install -y podman || return 1
-                ;;
-            *" fedora "*|*" rhel "*|*" centos "*|*" rocky "*|*" alma "*|*" almalinux "*)
-                if command -v dnf >/dev/null 2>&1; then
-                    echo "+ ${sudo_cmd[*]} dnf install -y podman"
-                    "${sudo_cmd[@]}" dnf install -y podman || return 1
-                else
-                    echo "+ ${sudo_cmd[*]} yum install -y podman"
-                    "${sudo_cmd[@]}" yum install -y podman || return 1
-                fi
-                ;;
-            *" arch "*|*" manjaro "*|*" endeavouros "*|*" cachyos "*)
-                echo "+ ${sudo_cmd[*]} pacman -Sy --noconfirm podman"
-                "${sudo_cmd[@]}" pacman -Sy --noconfirm podman || return 1
-                ;;
-            *" opensuse "*|*" suse "*|*" sled "*|*" sles "*)
-                echo "+ ${sudo_cmd[*]} zypper --non-interactive install podman"
-                "${sudo_cmd[@]}" zypper --non-interactive install podman || return 1
-                ;;
-            *" alpine "*)
-                echo "+ ${sudo_cmd[*]} apk add podman"
-                "${sudo_cmd[@]}" apk add podman || return 1
-                ;;
-            *)
-                echo "Unsupported distro for automatic install ($os_id). Install Podman manually: https://podman.io/docs/installation" >&2
-                return 1
-                ;;
-        esac
+    local os_id="" os_like=""
+    if [ -f /etc/os-release ]; then
+        os_id="$(grep -E '^ID=' /etc/os-release 2>/dev/null | cut -d= -f2 | tr -d '"' | tr '[:upper:]' '[:lower:]')"
+        os_like="$(grep -E '^ID_LIKE=' /etc/os-release 2>/dev/null | cut -d= -f2 | tr -d '"' | tr '[:upper:]' '[:lower:]')"
     fi
+    case " $os_id $os_like " in
+        *" debian "*|*" ubuntu "*|*" raspbian "*|*" linuxmint "*|*" pop "*)
+            echo "+ ${sudo_cmd[*]} apt-get update && ${sudo_cmd[*]} apt-get install -y podman"
+            "${sudo_cmd[@]}" apt-get update && "${sudo_cmd[@]}" apt-get install -y podman || return 1
+            ;;
+        *" fedora "*|*" rhel "*|*" centos "*|*" rocky "*|*" alma "*|*" almalinux "*)
+            if command -v dnf >/dev/null 2>&1; then
+                echo "+ ${sudo_cmd[*]} dnf install -y podman"
+                "${sudo_cmd[@]}" dnf install -y podman || return 1
+            else
+                echo "+ ${sudo_cmd[*]} yum install -y podman"
+                "${sudo_cmd[@]}" yum install -y podman || return 1
+            fi
+            ;;
+        *" arch "*|*" manjaro "*|*" endeavouros "*|*" cachyos "*)
+            echo "+ ${sudo_cmd[*]} pacman -Sy --noconfirm podman"
+            "${sudo_cmd[@]}" pacman -Sy --noconfirm podman || return 1
+            ;;
+        *" opensuse "*|*" suse "*|*" sled "*|*" sles "*)
+            echo "+ ${sudo_cmd[*]} zypper --non-interactive install podman"
+            "${sudo_cmd[@]}" zypper --non-interactive install podman || return 1
+            ;;
+        *" alpine "*)
+            echo "+ ${sudo_cmd[*]} apk add podman"
+            "${sudo_cmd[@]}" apk add podman || return 1
+            ;;
+        *)
+            echo "Unsupported distro for automatic install ($os_id). Install Podman manually: https://podman.io/docs/installation" >&2
+            return 1
+            ;;
+    esac
 
     if command -v podman >/dev/null 2>&1; then
         echo "Podman installed successfully."

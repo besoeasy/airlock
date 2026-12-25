@@ -20,7 +20,7 @@
 
 Airlock puts your project inside a preconfigured [rootless Podman](https://podman.io/) container. Your working directory stays available at `/workspace`, while toolchains, packages, and other changes outside the workspace disappear with the container.
 
-Use a throwaway sandbox for one-off builds and scans, or create a persistent devbox when you want to keep your environment between sessions. Airlock supports Linux, macOS, and WSL2.
+Use a throwaway sandbox for one-off builds and scans, or create a persistent devbox when you want to keep your environment between sessions. Airlock supports Linux and WSL2.
 
 ## Install
 
@@ -481,7 +481,7 @@ Because Airlock utilizes rootless Podman:
 
 ## Platforms & Security
 
-Airlock is designed from the ground up to run securely and reliably across modern Linux distributions, macOS, and Windows (via WSL2).
+Airlock is designed from the ground up to run securely and reliably across modern Linux distributions and Windows (via WSL2). macOS is not supported.
 
 ### Supported Host Operating Systems
 
@@ -497,19 +497,9 @@ Airlock requires **Podman** as its container runtime engine. The installer sets 
 | **Arch Linux / Manjaro** | `sudo pacman -S podman` | Standard Linux Namespaces | Verified |
 | **openSUSE** (Leap / Tumbleweed) | `sudo zypper install podman` | AppArmor / SELinux | Verified |
 | **Alpine Linux** | `sudo apk add podman` | Standard Linux Namespaces | Verified |
-| **macOS** | `brew install podman` | Hypervisor VM Isolation | Verified |
 | **Windows (via WSL2)** | Install in WSL2 distro (e.g. `apt install podman`) | WSL2 Linux Subsystem | Verified |
 
 ### Platform Setup Details
-
-#### macOS
-Podman on macOS runs inside a lightweight, Apple Hypervisor-backed virtual machine.
-Initialize and start the virtual machine once before using Airlock:
-```bash
-brew install podman
-podman machine init
-podman machine start
-```
 
 #### Windows (WSL2)
 1. Ensure WSL2 is enabled: `wsl --install -d Ubuntu`
@@ -572,7 +562,7 @@ A technical and architectural comparison between **Airlock** and [**Toolbox** (T
 | **Per-Project Config** | None (manual tool configuration) | Declarative `.airlock` file |
 | **Cleanup** | Manual state accumulation | Automatic disposal on exit (`--rm`) |
 | **Long-Lived State** | Always persistent | Opt-in via `airlock enter <name>` devboxes |
-| **Engine & Platforms** | Podman, Linux-centric | Podman everywhere; verified on Linux, macOS, WSL2 |
+| **Engine & Platforms** | Podman, Linux-centric | Podman-only; verified on Linux and WSL2 |
 | **Shell Completions** | No | Native completions for Bash, Zsh, and Fish |
 
 ### When to Use Which?
