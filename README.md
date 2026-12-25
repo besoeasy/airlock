@@ -68,7 +68,7 @@ Airlock gives you a clean environment on demand: launch the tools you need, keep
 | [Project Configuration](docs/configuration.md) | `.airlock` keys, lifecycle hooks, and port configuration |
 | [Persistent Devboxes](docs/devboxes.md) | Creating, entering, listing, and deleting long-lived environments |
 | [Platforms & Security](docs/platforms-and-security.md) | Host support, Podman setup, SELinux, macOS, and WSL2 |
-| [Airlock vs Toolbox](docs/airlock-vs-toolbox.md) | Comparing disposable and persistent container workflows |
+| [Airlock vs Toolbox & Distrobox](docs/airlock-vs-toolbox.md) | Comparing Airlock with persistent, host-integrated container dev environments |
 
 ## Star History
 
